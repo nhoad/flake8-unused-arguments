@@ -95,6 +95,19 @@ def test_get_unused_arguments(function, expected_names):
     """,
             ["a", "b", "c", "d"],
         ),
+        (
+            """
+    @handlers[0]
+    @registry["x"].register
+    @a or b
+    @make()()
+    @handlers[0](1)
+    @(lambda f: f)
+    def foo():
+        pass
+    """,
+            ["register"],
+        ),
         ("lambda g: 5", []),
     ],
 )
@@ -406,6 +419,15 @@ def test_is_stub_function(function, expected_result):
     """,
             {},
             [(4, 14, "U100 Unused argument 'c'", "unused argument")],
+        ),
+        (
+            """
+    @handlers[0]
+    def foo(a):
+        pass
+    """,
+            {},
+            [(3, 8, "U100 Unused argument 'a'", "unused argument")],
         ),
     ],
 )
