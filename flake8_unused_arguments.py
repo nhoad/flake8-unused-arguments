@@ -8,10 +8,12 @@ import flake8.options.manager
 FunctionTypes = Union[ast.AsyncFunctionDef, ast.FunctionDef, ast.Lambda]
 LintResult = Tuple[int, int, str, str]
 
+__version__ = "0.0.15"
+
 
 class Plugin:
     name = "flake8-unused-arguments"
-    version = "0.0.15"
+    version = __version__
 
     ignore_abstract = False
     ignore_overload = False
