@@ -176,13 +176,13 @@ def get_unused_arguments(function: FunctionTypes) -> list[tuple[int, ast.arg]]:
     arguments = list(enumerate(get_arguments(function)))
 
     class NameFinder(NodeVisitor):
-        def visit_Name(self, name: ast.Name) -> None:
+        def visit_Name(self, node: ast.Name) -> None:
             nonlocal arguments
-            if isinstance(name.ctx, Store):
+            if isinstance(node.ctx, Store):
                 return
 
             arguments = [
-                (arg_index, arg) for arg_index, arg in arguments if arg.arg != name.id
+                (arg_index, arg) for arg_index, arg in arguments if arg.arg != node.id
             ]
 
     NameFinder().visit(function)
@@ -284,14 +284,14 @@ class FunctionFinder(NodeVisitor):
         self.functions = []
         self.only_top_level = only_top_level
 
-    def visit_function_types(self, function: FunctionTypes) -> None:
-        self.functions.append(function)
+    def visit_function_types(self, node: FunctionTypes) -> None:
+        self.functions.append(node)
         if self.only_top_level:
             return
-        if isinstance(function, ast.Lambda):
-            self.visit(function.body)
+        if isinstance(node, ast.Lambda):
+            self.visit(node.body)
         else:
-            for obj in function.body:
+            for obj in node.body:
                 self.visit(obj)
 
-    visit_AsyncFunctionDef = visit_FunctionDef = visit_Lambda = visit_function_types  # type: ignore[assignment]
+    visit_AsyncFunctionDef = visit_FunctionDef = visit_Lambda = visit_function_types
