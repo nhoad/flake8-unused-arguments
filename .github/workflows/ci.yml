@@ -49,5 +49,5 @@ jobs:
       - name: Install tox
         run: python -m pip install --upgrade pip tox
 
-      - name: Run mypy and flake8
-        run: tox -e mypy,flake8
+      - name: Run mypy and ruff
+        run: tox -e mypy,lint

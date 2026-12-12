@@ -40,3 +40,12 @@ py-modules = ["flake8_unused_arguments"]
 
 [tool.setuptools.dynamic]
 version = { attr = "flake8_unused_arguments.__version__" }
+
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "SIM", "I"]
+# Long help strings and test fixtures; the formatter handles the rest.
+ignore = ["E501"]

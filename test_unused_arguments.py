@@ -498,10 +498,11 @@ def test_function_finder(only_top_level, expected):
         ("async def foo__(): pass", False),
         ("async def __foo__(): pass", True),
         ("lambda: None", False),
-    ]
+    ],
 )
 def test_is_dunder_method(code, expected_value):
     from flake8_unused_arguments import is_dunder_method
+
     func = ast.parse(textwrap.dedent(code)).body[0]
 
     if isinstance(func, ast.Expr):
@@ -511,9 +512,12 @@ def test_is_dunder_method(code, expected_value):
 
 
 def get_most_recent_tag() -> str:
-    return (
-        re.sub("^v", "", subprocess.check_output(["git", "describe", "--tags", "--abbrev=0"], text=True)
-        .strip())
+    return re.sub(
+        "^v",
+        "",
+        subprocess.check_output(
+            ["git", "describe", "--tags", "--abbrev=0"], text=True
+        ).strip(),
     )
 
 
