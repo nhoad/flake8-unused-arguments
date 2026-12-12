@@ -221,17 +221,14 @@ def get_decorator_names(function: FunctionTypes) -> Iterable[str]:
         return
 
     for decorator in function.decorator_list:
+        if isinstance(decorator, ast.Call):
+            decorator = decorator.func
         if isinstance(decorator, ast.Name):
             yield decorator.id
         elif isinstance(decorator, ast.Attribute):
             yield decorator.attr
-        elif isinstance(decorator, ast.Call):
-            if isinstance(decorator.func, ast.Name):
-                yield decorator.func.id
-            else:
-                yield decorator.func.attr  # type: ignore
-        else:
-            assert False, decorator
+        # Since Python 3.9 (PEP 614), any expression can be a decorator, such
+        # as ``@handlers[0]`` or ``@a or b``. Those have no name to yield.
 
 
 def is_stub_function(function: FunctionTypes) -> bool:
