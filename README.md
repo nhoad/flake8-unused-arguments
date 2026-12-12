@@ -25,6 +25,9 @@ Configuration options also exist:
 
 ## Changelog
 
+0.0.15
+ - Fixed a crash on decorators that are not a plain name, attribute or call, such as `@handlers[0]` (allowed since Python 3.9, PEP 614). Thanks to mdemrc for contributing the fix!
+
 0.0.14
  - Fixed compatibility with Python 3.14. Thanks to John T. Wodder II for contributing the fix!
 
