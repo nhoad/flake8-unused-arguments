@@ -482,7 +482,10 @@ def test_function_finder(only_top_level, expected):
 
     finder = FunctionFinder(only_top_level=only_top_level)
     finder.visit(ast.parse(FF_CODE))
-    names = [node.name for node in finder.functions]
+    names = []
+    for node in finder.functions:
+        assert not isinstance(node, ast.Lambda)
+        names.append(node.name)
 
     assert names == expected
 
@@ -504,12 +507,7 @@ def test_function_finder(only_top_level, expected):
 def test_is_dunder_method(code, expected_value):
     from flake8_unused_arguments import is_dunder_method
 
-    func = ast.parse(textwrap.dedent(code)).body[0]
-
-    if isinstance(func, ast.Expr):
-        func = func.value
-
-    assert is_dunder_method(func) == expected_value
+    assert is_dunder_method(get_function(code)) == expected_value
 
 
 def get_most_recent_tag() -> str:
