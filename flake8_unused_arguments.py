@@ -1,17 +1,19 @@
 import ast
 import optparse
 from ast import NodeVisitor, Store
-from typing import Iterable, List, Tuple, Union
+from collections.abc import Iterable
 
 import flake8.options.manager
 
-FunctionTypes = Union[ast.AsyncFunctionDef, ast.FunctionDef, ast.Lambda]
-LintResult = Tuple[int, int, str, str]
+FunctionTypes = ast.AsyncFunctionDef | ast.FunctionDef | ast.Lambda
+LintResult = tuple[int, int, str, str]
+
+__version__ = "0.0.15"
 
 
 class Plugin:
     name = "flake8-unused-arguments"
-    version = "0.0.15"
+    version = __version__
 
     ignore_abstract = False
     ignore_overload = False
@@ -162,30 +164,25 @@ class Plugin:
                 line_number = argument.lineno
                 offset = argument.col_offset
 
-                if name.startswith("_"):
-                    error_code = "U101"
-                else:
-                    error_code = "U100"
+                error_code = "U101" if name.startswith("_") else "U100"
 
-                text = "{error_code} Unused argument '{name}'".format(
-                    error_code=error_code, name=name
-                )
+                text = f"{error_code} Unused argument '{name}'"
                 check = "unused argument"
                 yield (line_number, offset, text, check)
 
 
-def get_unused_arguments(function: FunctionTypes) -> List[Tuple[int, ast.arg]]:
+def get_unused_arguments(function: FunctionTypes) -> list[tuple[int, ast.arg]]:
     """Generator that yields all of the unused arguments in the given function."""
     arguments = list(enumerate(get_arguments(function)))
 
     class NameFinder(NodeVisitor):
-        def visit_Name(self, name: ast.Name) -> None:
+        def visit_Name(self, node: ast.Name) -> None:
             nonlocal arguments
-            if isinstance(name.ctx, Store):
+            if isinstance(node.ctx, Store):
                 return
 
             arguments = [
-                (arg_index, arg) for arg_index, arg in arguments if arg.arg != name.id
+                (arg_index, arg) for arg_index, arg in arguments if arg.arg != node.id
             ]
 
     NameFinder().visit(function)
@@ -193,11 +190,11 @@ def get_unused_arguments(function: FunctionTypes) -> List[Tuple[int, ast.arg]]:
     return arguments
 
 
-def get_arguments(function: FunctionTypes) -> List[ast.arg]:
+def get_arguments(function: FunctionTypes) -> list[ast.arg]:
     """Get all of the argument names of the given function."""
     args = function.args
 
-    ordered_arguments: List[ast.arg] = []
+    ordered_arguments: list[ast.arg] = []
 
     # plain old args
     ordered_arguments.extend(args.args)
@@ -258,20 +255,11 @@ def is_stub_function(function: FunctionTypes) -> bool:
         return True
 
     if isinstance(statement, ast.Raise):
-        # raise NotImplementedError()
-        if (
-            isinstance(statement.exc, ast.Call)
-            and hasattr(statement.exc.func, "id")
-            and statement.exc.func.id == "NotImplementedError"
-        ):
-            return True
-
-        # raise NotImplementedError
-        elif (
-            isinstance(statement.exc, ast.Name)
-            and hasattr(statement.exc, "id")
-            and statement.exc.id == "NotImplementedError"
-        ):
+        # Matches both ``raise NotImplementedError`` and ``raise NotImplementedError()``
+        exc = statement.exc
+        if isinstance(exc, ast.Call):
+            exc = exc.func
+        if isinstance(exc, ast.Name) and exc.id == "NotImplementedError":
             return True
 
     return False
@@ -289,21 +277,21 @@ def is_dunder_method(function: FunctionTypes) -> bool:
 
 
 class FunctionFinder(NodeVisitor):
-    functions: List[FunctionTypes]
+    functions: list[FunctionTypes]
 
     def __init__(self, only_top_level: bool = False) -> None:
         super().__init__()
         self.functions = []
         self.only_top_level = only_top_level
 
-    def visit_function_types(self, function: FunctionTypes) -> None:
-        self.functions.append(function)
+    def visit_function_types(self, node: FunctionTypes) -> None:
+        self.functions.append(node)
         if self.only_top_level:
             return
-        if isinstance(function, ast.Lambda):
-            self.visit(function.body)
+        if isinstance(node, ast.Lambda):
+            self.visit(node.body)
         else:
-            for obj in function.body:
+            for obj in node.body:
                 self.visit(obj)
 
-    visit_AsyncFunctionDef = visit_FunctionDef = visit_Lambda = visit_function_types  # type: ignore[assignment]
+    visit_AsyncFunctionDef = visit_FunctionDef = visit_Lambda = visit_function_types

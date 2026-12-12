@@ -1,6 +1,7 @@
 import ast
 import re
 import subprocess
+import sys
 import textwrap
 from contextlib import nullcontext
 from unittest.mock import patch
@@ -481,7 +482,10 @@ def test_function_finder(only_top_level, expected):
 
     finder = FunctionFinder(only_top_level=only_top_level)
     finder.visit(ast.parse(FF_CODE))
-    names = [node.name for node in finder.functions]
+    names = []
+    for node in finder.functions:
+        assert not isinstance(node, ast.Lambda)
+        names.append(node.name)
 
     assert names == expected
 
@@ -498,22 +502,21 @@ def test_function_finder(only_top_level, expected):
         ("async def foo__(): pass", False),
         ("async def __foo__(): pass", True),
         ("lambda: None", False),
-    ]
+    ],
 )
 def test_is_dunder_method(code, expected_value):
     from flake8_unused_arguments import is_dunder_method
-    func = ast.parse(textwrap.dedent(code)).body[0]
 
-    if isinstance(func, ast.Expr):
-        func = func.value
-
-    assert is_dunder_method(func) == expected_value
+    assert is_dunder_method(get_function(code)) == expected_value
 
 
 def get_most_recent_tag() -> str:
-    return (
-        re.sub("^v", "", subprocess.check_output(["git", "describe", "--tags", "--abbrev=0"], text=True)
-        .strip())
+    return re.sub(
+        "^v",
+        "",
+        subprocess.check_output(
+            ["git", "describe", "--tags", "--abbrev=0"], text=True
+        ).strip(),
     )
 
 
@@ -523,3 +526,108 @@ def get_function(text):
     finder = FunctionFinder()
     finder.visit(ast.parse(textwrap.dedent(text)))
     return finder.functions[0]
+
+
+OPTION_CASES = [
+    (
+        "--unused-arguments-ignore-abstract-functions",
+        """
+        from abc import abstractmethod
+        class A:
+            @abstractmethod
+            def f(self, a):
+                return 1
+        """,
+    ),
+    (
+        "--unused-arguments-ignore-overload-functions",
+        """
+        from typing import overload
+        @overload
+        def f(a):
+            return 1
+        """,
+    ),
+    (
+        "--unused-arguments-ignore-override-functions",
+        """
+        from typing import override
+        class A:
+            @override
+            def f(self, a):
+                return 1
+        """,
+    ),
+    (
+        "--unused-arguments-ignore-stub-functions",
+        """
+        def f(a):
+            pass
+        """,
+    ),
+    (
+        "--unused-arguments-ignore-variadic-names",
+        """
+        def f(*args, **kwargs):
+            return 1
+        """,
+    ),
+    (
+        "--unused-arguments-ignore-lambdas",
+        """
+        f = lambda a: 1
+        """,
+    ),
+    (
+        "--unused-arguments-ignore-nested-functions",
+        """
+        def f():
+            def g(a):
+                return 1
+            return g
+        """,
+    ),
+    (
+        "--unused-arguments-ignore-dunder",
+        """
+        class A:
+            def __eq__(self, other):
+                return True
+        """,
+    ),
+]
+
+OPTION_IDS = [flag.removeprefix("--unused-arguments-") for flag, _ in OPTION_CASES]
+
+
+def run_flake8(cwd, *args):
+    """Run flake8 with only this plugin's checks, as a user would.
+
+    This goes through flake8's plugin loading and option parsing, so the package
+    must be installed (tox does this).
+    """
+    result = subprocess.run(
+        [sys.executable, "-m", "flake8", "--select", "U", *args],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode in (0, 1), result.stderr
+    return result.stdout.splitlines()
+
+
+@pytest.mark.parametrize("flag, code", OPTION_CASES, ids=OPTION_IDS)
+def test_option_flags(tmp_path, flag, code):
+    (tmp_path / "example.py").write_text(textwrap.dedent(code))
+
+    assert run_flake8(tmp_path, "example.py") != []
+    assert run_flake8(tmp_path, flag, "example.py") == []
+
+
+@pytest.mark.parametrize("flag, code", OPTION_CASES, ids=OPTION_IDS)
+def test_option_config(tmp_path, flag, code):
+    (tmp_path / "example.py").write_text(textwrap.dedent(code))
+    option = flag.removeprefix("--")
+    (tmp_path / "tox.ini").write_text(f"[flake8]\n{option} = true\n")
+
+    assert run_flake8(tmp_path, "example.py") == []
